@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="theme-color" content="#14120f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Cigarette Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<style>
+  :root{
+    --bg:#14120f; --card:#1e1b17; --card2:#282420; --border:#363028;
+    --text:#ece7df; --muted:#a39c90; --accent:#e8853d; --accent-dim:#b5682f;
+    --danger:#d95f4c; --good:#7fb069; --emo:#7b9ec9;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;}
+  html{background:var(--bg);}
+  body{background:var(--bg); color:var(--text); min-height:100vh;
+    padding:calc(14px + env(safe-area-inset-top)) 14px calc(90px + env(safe-area-inset-bottom));}
+  .wrap{max-width:560px; margin:0 auto;}
+  header{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:16px;}
+  h1{font-size:1.25rem; font-weight:700; letter-spacing:-.01em;}
+  h1 span{color:var(--accent);}
+  .sub{color:var(--muted); font-size:.75rem;}
+
+  .stats{display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin-bottom:16px;}
+  .stat{background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px 8px; text-align:center;}
+  .stat .num{font-size:1.55rem; font-weight:700; color:var(--accent); font-variant-numeric:tabular-nums;}
+  .stat .lbl{font-size:.62rem; color:var(--muted); margin-top:4px; text-transform:uppercase; letter-spacing:.08em;}
+  .stat.good .num{color:var(--good);}
+
+  .card{background:var(--card); border:1px solid var(--border); border-radius:16px; padding:16px; margin-bottom:14px;}
+  .card h2{font-size:.95rem; margin-bottom:12px;}
+  .card h2 .sub{font-weight:400;}
+  .card h3{font-size:.68rem; color:var(--muted); margin:16px 0 9px; text-transform:uppercase; letter-spacing:.08em;}
+  .card h3:first-of-type{margin-top:0;}
+  .hint{font-size:.7rem; color:var(--muted); margin-top:6px;}
+
+  input[type=text], textarea{width:100%; background:var(--card2); border:1px solid var(--border);
+    border-radius:11px; color:var(--text); padding:12px; font-size:16px; resize:none;}
+  input[type=text]:focus, textarea:focus{outline:none; border-color:var(--accent-dim);}
+  input::placeholder, textarea::placeholder{color:var(--muted); opacity:.7;}
+
+  .craving{display:flex; gap:8px;}
+  .crave-btn{flex:1; background:var(--card2); border:1px solid var(--border); color:var(--text);
+    border-radius:11px; padding:12px 0; font-size:.95rem; cursor:pointer; text-align:center;
+    font-variant-numeric:tabular-nums; user-select:none; -webkit-user-select:none;
+    transition:transform .1s, background .15s, border-color .15s;}
+  .crave-btn:active{transform:scale(.94);}
+  .crave-btn.on{background:var(--danger); border-color:var(--danger); font-weight:700;}
+
+  .logbtn{position:fixed; left:14px; right:14px; bottom:calc(14px + env(safe-area-inset-bottom));
+    max-width:560px; margin:0 auto; z-index:10;
+    background:linear-gradient(135deg,var(--accent),var(--danger));
+    border:none; color:#fff; font-size:1.02rem; font-weight:700; padding:16px; border-radius:16px;
+    cursor:pointer; box-shadow:0 6px 22px rgba(0,0,0,.5);}
+  .logbtn:active{transform:scale(.98);}
+  .logbtn:disabled{opacity:.35;}
+
+  .bar-row{display:flex; align-items:center; gap:10px; margin-bottom:9px; font-size:.82rem;}
+  .bar-row .name{width:104px; color:var(--muted); flex-shrink:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .bar-row .track{flex:1; background:var(--card2); border-radius:6px; height:18px; overflow:hidden;}
+  .bar-row .fill{height:100%; border-radius:6px; background:var(--accent); min-width:2px;}
+  .bar-row.emo .fill{background:var(--emo);}
+  .bar-row .cnt{width:24px; text-align:right; color:var(--muted); font-size:.78rem; font-variant-numeric:tabular-nums;}
+
+  .hours{display:flex; gap:2px; align-items:flex-end; height:64px; margin-top:6px;}
+  .hours .hb{flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-height:2px;}
+  .hours-lbl{display:flex; justify-content:space-between; color:var(--muted); font-size:.6rem; margin-top:4px;}
+
+  .entry{display:flex; justify-content:space-between; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--border); gap:10px;}
+  .entry:last-child{border-bottom:none;}
+  .entry .when{font-size:.75rem; color:var(--muted); white-space:nowrap; padding-top:2px; font-variant-numeric:tabular-nums;}
+  .entry .what{flex:1; font-size:.84rem; line-height:1.45;}
+  .entry .tags{color:var(--accent);}
+  .entry .emos{color:var(--emo);}
+  .entry .note{color:var(--muted); font-style:italic; display:block; margin-top:2px;}
+  .entry .del{background:none; border:none; color:var(--muted); cursor:pointer; font-size:1.05rem; padding:2px 6px;}
+
+  .row-actions{display:flex; gap:10px; margin-top:12px;}
+  .ghost{flex:1; background:var(--card2); border:1px solid var(--border); color:var(--muted);
+    border-radius:11px; padding:12px; font-size:.85rem; cursor:pointer;}
+  .empty{color:var(--muted); font-size:.84rem; text-align:center; padding:12px 0;}
+
+  .modal{display:none; position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:20;
+    padding:20px; align-items:center; justify-content:center;}
+  .modal.show{display:flex;}
+  .modal-box{background:var(--card); border:1px solid var(--border); border-radius:16px;
+    padding:16px; width:100%; max-width:560px;}
+  .modal-box h2{font-size:.95rem; margin-bottom:4px;}
+  .modal-box .hint{margin-bottom:8px;}
+  #csvText, #impText{min-height:170px; font-family:ui-monospace,Menlo,monospace; font-size:12px; margin-bottom:10px;}
+  .ghost.danger{color:var(--danger); border-color:var(--danger);}
+
+  .toast{position:fixed; bottom:calc(84px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+    background:var(--good); color:#14120f; font-weight:600; padding:10px 22px; border-radius:999px;
+    font-size:.9rem; opacity:0; transition:opacity .3s; pointer-events:none; z-index:11;}
+  .toast.show{opacity:1;}
+  @media (prefers-reduced-motion: reduce){ *{transition:none !important;} }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>🚬 Cigarette <span>Tracker</span></h1>
+    <div class="sub" id="dateLabel"></div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="num" id="todayCount">0</div><div class="lbl">Today</div></div>
+    <div class="stat"><div class="num" id="yestCount">0</div><div class="lbl">Yesterday</div></div>
+    <div class="stat good"><div class="num" id="sinceLast">–</div><div class="lbl">Since last</div></div>
+  </div>
+
+  <div class="card">
+    <h2>Log a cigarette</h2>
+    <h3>What triggered it?</h3>
+    <input type="text" id="trigInput" placeholder="e.g. stress at work, after chai" autocomplete="off">
+    <h3>How were you feeling?</h3>
+    <input type="text" id="emoInput" placeholder="e.g. anxious, restless" autocomplete="off">
+    <div class="hint">Separate multiple with commas — they're grouped in your patterns below.</div>
+    <h3>Craving intensity</h3>
+    <div class="craving" id="craving"></div>
+    <h3>Note (optional)</h3>
+    <textarea id="note" rows="1" placeholder="anything else worth remembering..."></textarea>
+  </div>
+
+  <div class="card">
+    <h2>Your patterns <span class="sub">(last 14 days)</span></h2>
+    <h3>Top triggers</h3>
+    <div id="trigBars"><div class="empty">No data yet</div></div>
+    <h3>Top emotions</h3>
+    <div id="emoBars"><div class="empty">No data yet</div></div>
+    <h3>Time of day</h3>
+    <div class="hours" id="hourChart"></div>
+    <div class="hours-lbl"><span>12am</span><span>6am</span><span>12pm</span><span>6pm</span><span>11pm</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Recent log</h2>
+    <div id="history"><div class="empty">Nothing logged yet</div></div>
+    <div class="row-actions">
+      <button class="ghost" id="exportBtn">Export CSV</button>
+      <button class="ghost" id="importBtn">Import</button>
+      <button class="ghost" id="clearBtn">Clear all data</button>
+    </div>
+  </div>
+</div>
+
+<button class="logbtn" id="logBtn" disabled>Log it</button>
+
+<div class="modal" id="csvModal">
+  <div class="modal-box">
+    <h2>Export CSV</h2>
+    <div class="hint">Copy it, or Share to send via WhatsApp / email.</div>
+    <textarea id="csvText" readonly></textarea>
+    <div class="row-actions">
+      <button class="ghost" id="copyCsv">Copy</button>
+      <button class="ghost" id="shareCsv">Share</button>
+      <button class="ghost" id="closeCsv">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="impModal">
+  <div class="modal-box">
+    <h2>Import / Restore</h2>
+    <div class="hint">Paste a previously exported CSV below and tap Restore — entries merge with what's already here (no duplicates).</div>
+    <textarea id="impText" placeholder="paste CSV here..."></textarea>
+    <div class="row-actions">
+      <button class="ghost" id="impRestore">Restore from CSV</button>
+      <button class="ghost" id="impUndo" style="display:none">Undo last clear</button>
+      <button class="ghost" id="closeImp">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Logged ✓</div>
+
+<script>
+const KEY = "cig-tracker-v1";
+let entries = JSON.parse(localStorage.getItem(KEY) || "[]");
+let selCrave = null;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const parseList = s => s.split(",").map(x => x.trim()).filter(Boolean);
+
+function renderCraving(){
+  $("craving").innerHTML = [1,2,3,4,5].map(n =>
+    `<div class="crave-btn ${selCrave===n?'on':''}" data-v="${n}">${n}</div>`).join("");
+}
+
+function updateLogBtn(){
+  $("logBtn").disabled = !$("trigInput").value.trim() && !$("emoInput").value.trim();
+}
+$("trigInput").addEventListener("input", updateLogBtn);
+$("emoInput").addEventListener("input", updateLogBtn);
+
+document.addEventListener("click", e => {
+  const el = e.target;
+  if(el.classList.contains("crave-btn")){ selCrave = selCrave===+el.dataset.v ? null : +el.dataset.v; renderCraving(); }
+  else if(el.classList.contains("del")){
+    entries = entries.filter(x => x.ts !== +el.dataset.ts);
+    save(); renderAll();
+  }
+});
+
+$("logBtn").onclick = () => {
+  const triggers = parseList($("trigInput").value);
+  const emotions = parseList($("emoInput").value);
+  if(!triggers.length && !emotions.length) return;
+  entries.push({ ts: Date.now(), triggers, emotions, craving: selCrave, note: $("note").value.trim() });
+  save();
+  $("trigInput").value = ""; $("emoInput").value = ""; $("note").value = ""; selCrave = null;
+  renderCraving(); updateLogBtn(); renderAll();
+  showToast("Logged ✓");
+};
+
+function buildCsv(){
+  const rows = [["datetime_iso","datetime","triggers","emotions","craving","note"]];
+  entries.forEach(e => rows.push([
+    new Date(e.ts).toISOString(), new Date(e.ts).toLocaleString(),
+    (e.triggers||[]).join("; "), (e.emotions||[]).join("; "),
+    e.craving ?? "", e.note||""
+  ]));
+  return rows.map(r => r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n");
+}
+
+function parseCsv(text){
+  const rows=[]; let row=[], cur="", inQ=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(inQ){
+      if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else inQ=false; }
+      else cur+=c;
+    } else {
+      if(c==='"') inQ=true;
+      else if(c===','){ row.push(cur); cur=""; }
+      else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n')i++; row.push(cur); if(row.some(x=>x!=="")) rows.push(row); row=[]; cur=""; }
+      else cur+=c;
+    }
+  }
+  row.push(cur);
+  if(row.some(x=>x!=="")) rows.push(row);
+  return rows;
+}
+
+function rowToEntry(r){
+  // new format: iso, local, triggers, emotions, craving, note — old: local, triggers, emotions, craving, note
+  let ts, off;
+  if(r.length>=6){ ts=Date.parse(r[0]); off=2; }
+  else if(r.length===5){ ts=Date.parse(r[0]); off=1; }
+  else return null;
+  if(isNaN(ts)) return null;
+  const split = s => s ? s.split(";").map(x=>x.trim()).filter(Boolean) : [];
+  return { ts, triggers:split(r[off]), emotions:split(r[off+1]),
+    craving: r[off+2] ? (+r[off+2]||null) : null, note: r[off+3]||"" };
+}
+
+function mergeEntries(list){
+  const have = new Set(entries.map(e=>e.ts));
+  let added = 0;
+  list.forEach(e => { if(e && !have.has(e.ts)){ entries.push(e); have.add(e.ts); added++; } });
+  entries.sort((a,b)=>a.ts-b.ts);
+  save();
+  return added;
+}
+
+function showToast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"), 1800);
+}
+
+$("exportBtn").onclick = () => {
+  $("csvText").value = buildCsv();
+  $("csvModal").classList.add("show");
+};
+$("closeCsv").onclick = () => $("csvModal").classList.remove("show");
+$("csvModal").addEventListener("click", e => { if(e.target === $("csvModal")) $("csvModal").classList.remove("show"); });
+
+$("copyCsv").onclick = async () => {
+  const ta = $("csvText");
+  let ok = false;
+  try{ await navigator.clipboard.writeText(ta.value); ok = true; }catch(_){}
+  if(!ok){
+    try{ ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); ok = document.execCommand("copy"); }catch(_){}
+  }
+  $("copyCsv").textContent = ok ? "Copied ✓" : "Select text manually";
+  setTimeout(()=>{ $("copyCsv").textContent = "Copy"; }, 2000);
+};
+
+$("shareCsv").onclick = async () => {
+  const csv = buildCsv();
+  try{
+    const file = new File([csv], "cigarette-log.csv", {type:"text/csv"});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], title:"Cigarette log"});
+      return;
+    }
+    if(navigator.share){ await navigator.share({title:"Cigarette log", text:csv}); return; }
+  }catch(err){
+    if(err && err.name === "AbortError") return;
+  }
+  $("shareCsv").textContent = "Not available here";
+  setTimeout(()=>{ $("shareCsv").textContent = "Share"; }, 2000);
+};
+
+let clearArmed = null;
+$("clearBtn").onclick = () => {
+  const btn = $("clearBtn");
+  if(clearArmed){
+    clearTimeout(clearArmed); clearArmed = null;
+    if(entries.length) localStorage.setItem(KEY+"-cleared", JSON.stringify(entries));
+    entries = []; save(); renderAll();
+    btn.textContent = "Cleared ✓"; btn.classList.remove("danger");
+    setTimeout(()=>{ btn.textContent = "Clear all data"; }, 1800);
+    showToast("Cleared — Import → Undo to restore");
+    return;
+  }
+  btn.textContent = "Tap again to delete ALL"; btn.classList.add("danger");
+  clearArmed = setTimeout(()=>{
+    clearArmed = null;
+    btn.textContent = "Clear all data"; btn.classList.remove("danger");
+  }, 4000);
+};
+
+$("importBtn").onclick = () => {
+  $("impText").value = "";
+  $("impUndo").style.display = localStorage.getItem(KEY+"-cleared") ? "" : "none";
+  $("impModal").classList.add("show");
+};
+$("closeImp").onclick = () => $("impModal").classList.remove("show");
+$("impModal").addEventListener("click", e => { if(e.target === $("impModal")) $("impModal").classList.remove("show"); });
+
+$("impRestore").onclick = () => {
+  const rows = parseCsv($("impText").value.trim());
+  const data = rows.filter(r => !String(r[0]).toLowerCase().includes("datetime"))
+                   .map(rowToEntry).filter(Boolean);
+  if(!data.length){
+    $("impRestore").textContent = "No valid rows found";
+    setTimeout(()=>{ $("impRestore").textContent = "Restore from CSV"; }, 2000);
+    return;
+  }
+  const added = mergeEntries(data);
+  $("impModal").classList.remove("show");
+  renderAll();
+  showToast(added + " entries restored ✓");
+};
+
+$("impUndo").onclick = () => {
+  const bak = JSON.parse(localStorage.getItem(KEY+"-cleared") || "[]");
+  const added = mergeEntries(bak);
+  localStorage.removeItem(KEY+"-cleared");
+  $("impModal").classList.remove("show");
+  renderAll();
+  showToast(added + " entries restored ✓");
+};
+
+function save(){ localStorage.setItem(KEY, JSON.stringify(entries)); }
+
+function isSameDay(ts, ref){
+  const a = new Date(ts), b = new Date(ref);
+  return a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+}
+
+function fmtGap(ms){
+  const m = Math.floor(ms/60000);
+  if(m < 60) return m + "m";
+  const h = Math.floor(m/60);
+  if(h < 48) return h + "h";
+  return Math.floor(h/24) + "d";
+}
+
+function bars(containerId, counts, disp, cls){
+  const el = $(containerId);
+  const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if(!sorted.length){ el.innerHTML = '<div class="empty">No data yet</div>'; return; }
+  const max = sorted[0][1];
+  el.innerHTML = sorted.map(([k,n]) =>
+    `<div class="bar-row ${cls}"><div class="name">${esc(disp[k])}</div>
+     <div class="track"><div class="fill" style="width:${Math.round(n/max*100)}%"></div></div>
+     <div class="cnt">${n}</div></div>`).join("");
+}
+
+function renderAll(){
+  const now = Date.now(), yest = now - 86400000;
+  $("todayCount").textContent = entries.filter(e=>isSameDay(e.ts, now)).length;
+  $("yestCount").textContent = entries.filter(e=>isSameDay(e.ts, yest)).length;
+  const last = entries.length ? entries[entries.length-1].ts : null;
+  $("sinceLast").textContent = last ? fmtGap(now - last) : "–";
+
+  const cutoff = now - 14*86400000;
+  const recent = entries.filter(e => e.ts >= cutoff);
+  const tc = {}, td = {}, ec = {}, ed = {}, hc = Array(24).fill(0);
+  recent.forEach(e => {
+    (e.triggers||[]).forEach(t => { const k=t.toLowerCase(); tc[k]=(tc[k]||0)+1; td[k]=td[k]||t; });
+    (e.emotions||[]).forEach(m => { const k=m.toLowerCase(); ec[k]=(ec[k]||0)+1; ed[k]=ed[k]||m; });
+    hc[new Date(e.ts).getHours()]++;
+  });
+  bars("trigBars", tc, td, "");
+  bars("emoBars", ec, ed, "emo");
+  const maxH = Math.max(...hc, 1);
+  $("hourChart").innerHTML = hc.map((n,h) =>
+    `<div class="hb" style="height:${Math.max(3, n/maxH*100)}%; opacity:${n?0.9:0.12}"></div>`).join("");
+
+  const hist = entries.slice(-20).reverse();
+  $("history").innerHTML = hist.length ? hist.map(e => {
+    const d = new Date(e.ts);
+    const when = (isSameDay(e.ts,now) ? "Today" : d.toLocaleDateString(undefined,{day:"numeric",month:"short"}))
+      + " " + d.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"});
+    return `<div class="entry">
+      <div class="when">${when}</div>
+      <div class="what">
+        <span class="tags">${esc((e.triggers||[]).join(", "))||"—"}</span> · <span class="emos">${esc((e.emotions||[]).join(", "))||"—"}</span>
+        ${e.craving ? " · craving "+e.craving+"/5" : ""}
+        ${e.note ? `<span class="note">${esc(e.note)}</span>` : ""}
+      </div>
+      <button class="del" data-ts="${e.ts}" aria-label="Delete entry">✕</button>
+    </div>`;
+  }).join("") : '<div class="empty">Nothing logged yet</div>';
+}
+
+$("dateLabel").textContent = new Date().toLocaleDateString(undefined,{weekday:"short", day:"numeric", month:"short"});
+renderCraving();
+renderAll();
+setInterval(renderAll, 60000);
+</script>
+
+</body>
+</html>
